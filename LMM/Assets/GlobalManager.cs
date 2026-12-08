@@ -299,16 +299,30 @@ public class GlobalManager : SingletonBehavior<GlobalManager>
     }
     public void AddMod(string[] paths)
     {
-        string path = paths[0];
-        string filename = Path.GetFileNameWithoutExtension(path);
-        UnityEngine.Debug.Log(filename);
-        if (ModListFile.list.Find(x => x.modfoldername == filename) != null)
+        // 취소했거나 아무것도 선택하지 않은 경우
+        if (paths == null || paths.Length == 0) return;
+
+        var added = new HashSet<string>();
+        foreach (string path in paths)
         {
-            UnityEngine.Debug.Log("Already Exist Mod!");
-            return;
+            try
+            {
+                string filename = Path.GetFileNameWithoutExtension(path);
+                UnityEngine.Debug.Log(filename);
+                if (!added.Add(filename) || ModListFile.list.Find(x => x.modfoldername == filename) != null)
+                {
+                    UnityEngine.Debug.Log("Already Exist Mod!");
+                    continue;
+                }
+                ModInfoXml xml = AddMod(path);
+                UIModPanelController.Instance.AddMod(xml);
+            }
+            catch (Exception e)
+            {
+                // один сломанный архив не должен останавливать добавление остальных
+                UnityEngine.Debug.LogError($"Failed to add mod '{path}': {e.Message}{Environment.NewLine}{e.StackTrace}");
+            }
         }
-        ModInfoXml xml = AddMod(path);
-        UIModPanelController.Instance.AddMod(xml);
     }
 
     public static void ExtractZipFile(string zipFilePath, string extractPath)
@@ -351,7 +365,6 @@ public class GlobalManager : SingletonBehavior<GlobalManager>
                 }
             }
         }
-        File.Delete(zipFilePath);
         ExtensionUtil.DirMove(path, extractPath);
         Console.WriteLine("압축 해제가 완료되었습니다.");
     }
@@ -413,7 +426,7 @@ public class GlobalManager : SingletonBehavior<GlobalManager>
     public void FindLocalMod()
     {
         //GlobalManager.LoadFileWindow(new FileBrowser.OnSuccess(this.AddMod), FileBrowser.PickMode.Files ,"모드 압축 파일 찾기(.zip)");
-        var paths = StandaloneFileBrowser.OpenFilePanel("모드 압축 파일 찾기(.zip)", "", "zip", false);
+        var paths = StandaloneFileBrowser.OpenFilePanel("모드 압축 파일 찾기(.zip)", "", "zip", true);
         AddMod(paths);
     }
     public void SetGamePath(string[] paths)
@@ -619,4 +632,3 @@ public class GlobalOptionData
     public StartOption startoption = StartOption.Patch;
     public string CurGameName = "LobotomyCorp";
 }
-
